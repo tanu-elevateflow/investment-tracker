@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Investment Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #1c2431;
+    --border:   #30363d;
+    --blue:     #1f6feb;
+    --blue-dim: #1158c7;
+    --green:    #2ea043;
+    --red:      #da3633;
+    --yellow:   #d29922;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --radius:   10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; min-height: 100vh; }
+
+  /* ── Header ── */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: var(--text); }
+  .logo-icon { background: var(--blue); border-radius: 8px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .header-month { color: var(--muted); font-size: 13px; }
+
+  /* ── Layout ── */
+  .container { max-width: 1280px; margin: 0 auto; padding: 24px; }
+
+  /* ── Cards ── */
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  @media(max-width:900px){ .cards { grid-template-columns: repeat(2,1fr); } }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .card-value { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+  .card-sub { color: var(--muted); font-size: 12px; }
+  .card-green .card-value { color: var(--green); }
+  .card-blue  .card-value { color: #58a6ff; }
+  .card-yellow .card-value { color: var(--yellow); }
+
+  /* ── Progress Bar ── */
+  .progress-wrap { margin-top: 10px; }
+  .progress-bar { height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width .5s ease; }
+  .progress-fill.green  { background: var(--green); }
+  .progress-fill.yellow { background: var(--yellow); }
+  .progress-fill.blue   { background: var(--blue); }
+  .progress-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Chart row ── */
+  .chart-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 24px; }
+  @media(max-width:900px){ .chart-row { grid-template-columns: 1fr; } }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .chart-card h3 { font-size: 14px; color: var(--muted); margin-bottom: 16px; font-weight: 600; }
+  .chart-container { position: relative; height: 200px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 0; }
+  .tab-btn { background: none; border: none; color: var(--muted); padding: 10px 18px; cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s; border-radius: 6px 6px 0 0; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Table ── */
+  .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .table-header h2 { font-size: 16px; font-weight: 600; }
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 700px; }
+  thead { background: var(--surface2); }
+  th { padding: 10px 14px; text-align: left; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+  .empty-row td { text-align: center; color: var(--muted); padding: 32px; font-style: italic; }
+
+  /* ── Badges ── */
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-open     { background: rgba(31,111,235,.18); color: #58a6ff; }
+  .badge-expired  { background: rgba(46,160,67,.18);  color: #3fb950; }
+  .badge-closed   { background: rgba(46,160,67,.18);  color: #3fb950; }
+  .badge-assigned { background: rgba(210,153,34,.18); color: #e3b341; }
+  .pnl-pos { color: var(--green); font-weight: 600; }
+  .pnl-neg { color: var(--red);   font-weight: 600; }
+
+  /* ── Buttons ── */
+  .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-dim); }
+  .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 5px; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+  .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--border); }
+  .btn-danger:hover { background: rgba(218,54,51,.1); border-color: var(--red); }
+
+  /* ── Modal ── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 200; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 540px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+  .modal-header { padding: 20px 24px 0; display: flex; justify-content: space-between; align-items: center; }
+  .modal-header h3 { font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; line-height: 1; padding: 4px; }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 0 24px 20px; display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* ── Form ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  .form-group input, .form-group select, .form-group textarea {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); padding: 8px 12px; font-size: 13px; outline: none; width: 100%;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--blue); }
+  .form-group select option { background: var(--surface2); }
+  .form-group textarea { resize: vertical; min-height: 56px; }
+
+  /* ── Toast ── */
+  #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 18px; font-size: 13px; z-index: 999; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+  #toast.success { border-color: var(--green); color: #3fb950; }
+  #toast.error   { border-color: var(--red);   color: #f85149; }
+
+  /* ── Settings panel ── */
+  .settings-row { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; }
+  .settings-row .form-group { min-width: 160px; }
+
+  /* ── Action btns in table ── */
+  .action-btns { display: flex; gap: 6px; }
+
+  /* loading spinner */
+  .spinner { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--blue); border-radius:50%; animation: spin .7s linear infinite; margin:40px auto; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ── Month selector ── */
+  .month-bar { display:flex; align-items:center; gap:12px; margin-bottom:20px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 20px; flex-wrap:wrap; }
+  .month-bar label { font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .month-select { background:var(--bg); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:6px 12px; font-size:13px; outline:none; cursor:pointer; }
+  .month-select:focus { border-color:var(--blue); }
+  .month-badge { background:rgba(31,111,235,.15); color:#58a6ff; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+
+  /* ── Monthly Activity ── */
+  .activity-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); margin-bottom:24px; overflow:hidden; }
+  .activity-header { padding:14px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; background:var(--surface2); }
+  .activity-header h3 { font-size:14px; font-weight:600; }
+  .activity-total { font-size:16px; font-weight:700; }
+  .activity-row { display:grid; grid-template-columns:90px 80px 1fr 100px 80px; gap:12px; padding:10px 20px; border-bottom:1px solid var(--border); align-items:center; font-size:13px; }
+  .activity-row:last-child { border-bottom:none; }
+  .activity-row:hover { background:var(--surface2); }
+  .activity-type { font-size:11px; background:var(--border); color:var(--muted); padding:2px 8px; border-radius:4px; text-align:center; }
+  .activity-empty { padding:24px; text-align:center; color:var(--muted); font-style:italic; }
+  .activity-col-header { display:grid; grid-template-columns:90px 80px 1fr 100px 80px; gap:12px; padding:8px 20px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; border-bottom:1px solid var(--border); }
+
+  /* ── Collapsible ── */
+  .collapsible-header { cursor:pointer; user-select:none; }
+  .collapsible-header:hover { opacity:.85; }
+  .collapse-chevron { font-size:11px; color:var(--muted); transition:transform .2s; margin-left:6px; display:inline-block; }
+  .collapse-chevron.collapsed { transform:rotate(-90deg); }
+  .collapsible-body.collapsed { display:none; }
+
+  /* ── Market Brief ── */
+  .brief-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; flex-wrap:wrap; gap:10px; }
+  .brief-ts { color:var(--muted); font-size:12px; }
+  .brief-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+  @media(max-width:800px){ .brief-grid { grid-template-columns:1fr; } }
+  .brief-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px; }
+  .brief-section h3 { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:14px; }
+  .alert-item { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:8px; line-height:1.5; }
+  .alert-danger  { background:rgba(218,54,51,.12); border:1px solid rgba(218,54,51,.3); }
+  .alert-warning { background:rgba(210,153,34,.12); border:1px solid rgba(210,153,34,.3); }
+  .alert-info    { background:rgba(31,111,235,.12); border:1px solid rgba(31,111,235,.3); }
+  .alert-success { background:rgba(46,160,67,.12);  border:1px solid rgba(46,160,67,.3); }
+  .tip-item { padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:8px; line-height:1.5; background:var(--surface2); border:1px solid var(--border); }
+  .news-item { padding:10px 0; border-bottom:1px solid var(--border); display:flex; gap:10px; align-items:flex-start; }
+  .news-item:last-child { border-bottom:none; padding-bottom:0; }
+  .news-ticker { background:rgba(31,111,235,.18); color:#58a6ff; padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .news-title { font-size:13px; line-height:1.4; flex:1; }
+  .news-title a { color:var(--text); text-decoration:none; }
+  .news-title a:hover { color:#58a6ff; text-decoration:underline; }
+  .news-date { color:var(--muted); font-size:11px; white-space:nowrap; }
+  .pos-card { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin-bottom:10px; }
+  .pos-card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .pos-ticker { font-size:15px; font-weight:700; }
+  .pos-type { font-size:11px; color:var(--muted); background:var(--border); padding:2px 8px; border-radius:4px; }
+  .pos-details { display:flex; gap:20px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+  .pos-detail span { color:var(--text); font-weight:600; }
+  .flag-itm  { color:var(--red)!important; }
+  .flag-near { color:var(--yellow)!important; }
+  .flag-safe { color:var(--green)!important; }
+  .brief-full { grid-column: 1 / -1; }
+  .loading-brief { text-align:center; padding:60px 20px; color:var(--muted); }
+  .loading-brief .spinner { margin:0 auto 12px; }
+
+  /* ── AI Chat ── */
+  .chat-wrap { display:flex; flex-direction:column; height:600px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .chat-messages { flex:1; overflow-y:auto; padding:20px; display:flex; flex-direction:column; gap:14px; }
+  .chat-msg { display:flex; flex-direction:column; gap:4px; max-width:85%; }
+  .chat-msg.user { align-self:flex-end; align-items:flex-end; }
+  .chat-msg.assistant { align-self:flex-start; align-items:flex-start; }
+  .chat-bubble { padding:10px 16px; border-radius:12px; font-size:13px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
+  .chat-msg.user .chat-bubble { background:var(--blue); color:#fff; border-bottom-right-radius:3px; }
+  .chat-msg.assistant .chat-bubble { background:var(--surface2); border:1px solid var(--border); border-bottom-left-radius:3px; }
+  .chat-label { font-size:11px; color:var(--muted); padding:0 4px; }
+  .chat-footer { padding:14px 16px; border-top:1px solid var(--border); display:flex; gap:10px; background:var(--surface2); }
+  .chat-input { flex:1; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); padding:10px 14px; font-size:13px; outline:none; resize:none; font-family:inherit; min-height:42px; max-height:120px; }
+  .chat-input:focus { border-color:var(--blue); }
+  .chat-send { background:var(--blue); color:#fff; border:none; border-radius:8px; padding:10px 18px; cursor:pointer; font-size:13px; font-weight:600; transition:background .15s; white-space:nowrap; }
+  .chat-send:hover { background:var(--blue-dim); }
+  .chat-send:disabled { opacity:.5; cursor:not-allowed; }
+  .chat-empty { text-align:center; color:var(--muted); padding:40px 20px; }
+  .chat-empty p { font-size:13px; margin-bottom:8px; }
+  .chat-suggestions { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:16px; }
+  .chat-suggest-btn { background:var(--surface2); border:1px solid var(--border); color:var(--muted); border-radius:20px; padding:6px 14px; font-size:12px; cursor:pointer; transition:all .15s; }
+  .chat-suggest-btn:hover { color:var(--text); border-color:var(--muted); }
+  .chat-error { color:var(--red); font-size:12px; padding:8px 14px; }
+  .chat-thinking { display:flex; gap:4px; align-items:center; padding:10px 16px; }
+  .chat-thinking span { width:6px; height:6px; border-radius:50%; background:var(--muted); animation:bounce .9s infinite; }
+  .chat-thinking span:nth-child(2) { animation-delay:.15s; }
+  .chat-thinking span:nth-child(3) { animation-delay:.3s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+  .chat-hint { font-size:11px; color:var(--muted); text-align:center; padding:6px 0 0; }
+
+  /* ── Trade Confirmation Card ── */
+  .trade-confirm-card { background:var(--surface2); border:1px solid var(--blue); border-radius:10px; padding:16px 18px; max-width:420px; }
+  .trade-confirm-title { font-size:13px; font-weight:700; color:#58a6ff; margin-bottom:12px; display:flex; align-items:center; gap:6px; }
+  .trade-confirm-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 16px; margin-bottom:12px; }
+  .trade-confirm-field { display:flex; flex-direction:column; gap:2px; }
+  .trade-confirm-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .trade-confirm-value { font-size:13px; font-weight:600; color:var(--text); }
+  .trade-confirm-missing { background:rgba(210,153,34,.1); border:1px solid rgba(210,153,34,.3); border-radius:6px; padding:7px 10px; font-size:12px; color:#e3b341; margin-bottom:12px; }
+  .trade-confirm-actions { display:flex; gap:8px; }
+  .trade-confirm-btn-ok  { background:var(--green); color:#fff; border:none; border-radius:6px; padding:7px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+  .trade-confirm-btn-ok:hover  { opacity:.85; }
+  .trade-confirm-btn-no  { background:transparent; color:var(--muted); border:1px solid var(--border); border-radius:6px; padding:7px 14px; font-size:13px; cursor:pointer; }
+  .trade-confirm-btn-no:hover  { color:var(--text); }
+
+  /* ── Learning Corner ── */
+  .learn-topic   { font-size:15px; font-weight:700; color:var(--text); margin-bottom:10px; }
+  .learn-why     { background:rgba(31,111,235,.1); border:1px solid rgba(31,111,235,.25); border-radius:6px; padding:8px 12px; font-size:12px; color:#58a6ff; margin-bottom:12px; line-height:1.5; }
+  .learn-concept { font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:10px; }
+  .learn-rule    { background:rgba(210,153,34,.1); border:1px solid rgba(210,153,34,.3); border-radius:6px; padding:10px 14px; font-size:13px; color:#e3b341; margin-top:12px; font-weight:600; line-height:1.5; }
+  .learn-steps   { padding-left:18px; margin-top:8px; }
+  .learn-steps li { margin-bottom:6px; line-height:1.5; color:var(--text); font-size:13px; }
+
+  /* ── AI Commentary ── */
+  .ai-commentary { background:linear-gradient(135deg,rgba(31,111,235,.08),rgba(46,160,67,.05)); border:1px solid rgba(31,111,235,.22); border-radius:var(--radius); padding:18px 20px; margin-bottom:20px; }
+  .ai-commentary-header { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .ai-commentary-header h3 { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:0; }
+  .ai-badge { background:rgba(31,111,235,.2); color:#58a6ff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:10px; letter-spacing:.3px; }
+  .ai-para { font-size:13px; line-height:1.65; color:var(--text); margin-bottom:10px; }
+  .ai-para:last-child { margin-bottom:0; }
+  .ai-para-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:3px; }
+  .ai-what-moved   { border-left:3px solid #58a6ff; padding-left:12px; }
+  .ai-impact       { border-left:3px solid var(--green); padding-left:12px; }
+  .ai-watch        { border-left:3px solid var(--yellow); padding-left:12px; }
+
+  /* ── Opportunity Table ── */
+  .opp-table-wrap { overflow-x:auto; }
+  .opp-table { width:100%; border-collapse:collapse; font-size:12px; min-width:520px; }
+  .opp-table th { padding:7px 10px; text-align:left; color:var(--muted); background:var(--surface2); border-bottom:1px solid var(--border); font-size:11px; text-transform:uppercase; letter-spacing:.4px; white-space:nowrap; }
+  .opp-table td { padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  .opp-table tr:last-child td { border-bottom:none; }
+  .opp-table tr:hover td { background:var(--surface2); }
+  .opp-note { font-size:11px; color:var(--muted); margin-top:10px; }
+
+  /* ── Daily Plan Banner ── */
+  .plan-banner { background: linear-gradient(135deg, rgba(31,111,235,.10), rgba(46,160,67,.07)); border: 1px solid rgba(31,111,235,.28); border-radius: var(--radius); padding: 20px 24px; margin-bottom: 24px; }
+  .plan-banner-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
+  .plan-banner-title { font-size:16px; font-weight:700; }
+  .plan-cash-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px; }
+  .plan-cash-value { font-size:22px; font-weight:700; color:#58a6ff; }
+  .plan-trades { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px,1fr)); gap:12px; }
+  .plan-trade { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 16px; }
+  .plan-trade-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .plan-trade-ticker { font-size:16px; font-weight:700; }
+  .plan-strategy-badge  { font-size:11px; font-weight:700; padding:3px 10px; border-radius:12px; }
+  .plan-strategy-csp    { background:rgba(46,160,67,.18);  color:#3fb950; }
+  .plan-strategy-spread { background:rgba(210,153,34,.18); color:#e3b341; }
+  .plan-strategy-levbuy { background:rgba(88,166,255,.18); color:#58a6ff; }
+  .plan-trade-action { font-size:13px; color:var(--text); margin-bottom:8px; line-height:1.5; }
+  .plan-trade-note { font-size:11px; color:var(--muted); line-height:1.4; }
+  .plan-score-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; vertical-align:middle; }
+  .plan-score-good    { background:var(--green); }
+  .plan-score-watch   { background:var(--yellow); }
+  .plan-score-caution { background:var(--red); }
+  .plan-freeing { margin-top:14px; padding-top:14px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); line-height:1.6; }
+  .plan-freeing strong { color:var(--text); }
+  .plan-disclaimer { font-size:11px; color:var(--muted); margin-top:12px; }
+  .event-risk-badge { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:3px 10px; border-radius:12px; margin-top:7px; }
+  .event-risk-danger  { background:rgba(248,81,73,.15);  color:#f85149; border:1px solid rgba(248,81,73,.35); }
+  .event-risk-warning { background:rgba(210,153,34,.15); color:#e3b341; border:1px solid rgba(210,153,34,.35); }
+  .macro-event-bar { background:rgba(210,153,34,.10); border:1px solid rgba(210,153,34,.30); border-radius:8px; padding:8px 14px; margin-bottom:12px; font-size:12px; font-weight:700; color:#e3b341; display:flex; align-items:center; gap:8px; }
+  .earnings-ahead-bar { background:rgba(31,111,235,.07); border:1px solid rgba(31,111,235,.22); border-radius:8px; padding:10px 16px; margin-bottom:14px; display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
+  .earnings-ahead-label { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-right:4px; }
+  .earnings-ahead-chip { font-size:12px; font-weight:700; color:var(--text); background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:2px 10px; white-space:nowrap; }
+  .earnings-ahead-chip.soon { color:#f85149; border-color:rgba(248,81,73,.4); background:rgba(248,81,73,.08); }
+  .earnings-ahead-chip.near { color:#e3b341; border-color:rgba(210,153,34,.4); background:rgba(210,153,34,.08); }
+  .plan-empty { color:var(--muted); font-style:italic; padding:4px 0; }
+
+  /* ── Watchlist ── */
+  .watchlist-add-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; margin-bottom:20px; }
+  .watchlist-add-card h3 { font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-bottom:12px; }
+  .watchlist-form { display:grid; grid-template-columns:100px 1fr 1fr 2fr auto; gap:12px; align-items:flex-end; }
+  @media(max-width:900px){ .watchlist-form { grid-template-columns:1fr 1fr; } }
+  .cat-filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .cat-filter-btn { background:var(--surface); border:1px solid var(--border); color:var(--muted); padding:5px 14px; border-radius:20px; font-size:12px; cursor:pointer; transition:all .15s; }
+  .cat-filter-btn:hover { color:var(--text); }
+  .cat-filter-btn.active { background:rgba(31,111,235,.15); border-color:var(--blue); color:#58a6ff; font-weight:600; }
+  .wl-cat-badge { display:inline-block; padding:2px 9px; border-radius:12px; font-size:11px; font-weight:600; }
+  .wl-cat-bigtech { background:rgba(88,166,255,.15); color:#58a6ff; }
+  .wl-cat-semiconductors { background:rgba(210,153,34,.15); color:#e3b341; }
+  .wl-cat-leveragedetf { background:rgba(46,160,67,.15); color:#3fb950; }
+  .wl-cat-other { background:rgba(139,148,158,.15); color:#8b949e; }
+
+  /* ── TradingView Chart Modal ── */
+  .tv-modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.75); z-index:1000; align-items:center; justify-content:center; }
+  .tv-modal-overlay.open { display:flex; }
+  .tv-modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); width:92vw; max-width:1100px; height:82vh; display:flex; flex-direction:column; overflow:hidden; }
+  .tv-modal-header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--border); flex-shrink:0; }
+  .tv-modal-header h3 { font-size:16px; font-weight:700; color:var(--text); }
+  .tv-modal-header span { font-size:12px; color:var(--muted); margin-left:10px; }
+  .tv-modal-close { background:none; border:1px solid var(--border); color:var(--muted); border-radius:6px; padding:5px 12px; cursor:pointer; font-size:13px; transition:all .15s; }
+  .tv-modal-close:hover { color:var(--text); border-color:var(--text); }
+  .tv-modal-body { flex:1; overflow:hidden; }
+  .tv-modal-body iframe { width:100%; height:100%; border:none; display:block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📈</div>
+    Investment Tracker
+  </div>
+  <div class="header-month" id="headerMonth"></div>
+</header>
+
+<div class="container">
+
+  <!-- Month Selector -->
+  <div class="month-bar">
+    <label>Viewing Month</label>
+    <select class="month-select" id="monthSelect" onchange="onMonthChange(this.value)">
+      <option value="">Loading…</option>
+    </select>
+    <span class="month-badge" id="monthBadge">Current Month</span>
+    <span style="color:var(--muted);font-size:12px;" id="monthSubtitle"></span>
+  </div>
+
+  <!-- Dashboard Cards -->
+  <div class="cards">
+    <div class="card card-green">
+      <div class="card-label">Monthly Income</div>
+      <div class="card-value" id="monthlyIncome">—</div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill green" id="incomeBar" style="width:0%"></div></div>
+        <div class="progress-label"><span id="goalLabel">Goal: $3–4K</span><span id="incomePct">0%</span></div>
+      </div>
+    </div>
+    <div class="card card-blue">
+      <div class="card-label">Capital Deployed</div>
+      <div class="card-value" id="collateralUsed">—</div>
+      <div class="progress-wrap">
+        <div class="progress-bar">
+          <div class="progress-fill blue" id="collateralBar" style="width:0%;display:inline-block;border-radius:3px 0 0 3px;"></div><div id="etfBar" style="height:6px;background:#d29922;display:inline-block;width:0%;vertical-align:top;"></div>
+        </div>
+        <div class="progress-label"><span id="collateralAvail">Cash: —</span><span id="collateralPct">0% deployed</span></div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;" id="capitalBreakdown"></div>
+    </div>
+    <div class="card">
+      <div class="card-label">Open Positions</div>
+      <div class="card-value" id="openPositions">—</div>
+      <div class="card-sub" id="openBreakdown">Puts · ETFs · Stocks</div>
+    </div>
+    <div class="card card-yellow">
+      <div class="card-label">Win Rate</div>
+      <div class="card-value" id="winRate">—</div>
+      <div class="card-sub" id="winRateSub">of closed trades profitable</div>
+    </div>
+    <div class="card" style="border-color:rgba(163,113,247,.35);">
+      <div class="card-label" style="color:#a371f7;">Profit Taken Out (YTD)</div>
+      <div class="card-value" id="ytdWithdrawn" style="color:#a371f7;">—</div>
+      <div class="card-sub" id="ytdWithdrawnSub">withdrawn from brokerage</div>
+    </div>
+  </div>
+
+  <!-- Chart row -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>Monthly Income (last 6 months)</h3>
+      <div class="chart-container"><canvas id="monthlyChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Portfolio Breakdown</h3>
+      <div class="chart-container"><canvas id="pieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Settings bar -->
+  <div class="settings-row" id="settingsRow">
+    <div class="form-group">
+      <label>Total Capital ($) <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— update when adding funds</span></label>
+      <input type="number" id="settingCapital" value="103264" step="0.01">
+    </div>
+    <div class="form-group">
+      <label>Monthly Goal Min ($)</label>
+      <input type="number" id="settingGoalMin" value="3000">
+    </div>
+    <div class="form-group">
+      <label>Monthly Goal Max ($)</label>
+      <input type="number" id="settingGoalMax" value="4000">
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="saveSettings()">💾 Save Settings</button>
+    <div style="font-size:12px;color:var(--muted);align-self:center;">Cash = Total Capital − ETF cost basis − collateral</div>
+  </div>
+
+
+  <!-- Withdrawal Log -->
+  <div class="activity-section" id="withdrawalSection">
+    <div class="activity-header collapsible-header" onclick="toggleCollapse('withdrawalBody','wdCh')">
+      <h3>💸 Withdrawal Log <span style="color:var(--muted);font-weight:400;font-size:13px;">(profits taken out)</span><span id="wdCh" class="collapse-chevron">▼</span></h3>
+      <span class="activity-total" id="withdrawalYtdLabel"></span>
+    </div>
+    <div id="withdrawalBody" class="collapsible-body">
+      <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:flex-end;">
+        <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+          <label>Date</label>
+          <input type="date" id="wdDate" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:13px;">
+        </div>
+        <div class="form-group" style="margin:0;flex:1;min-width:120px;">
+          <label>Amount ($)</label>
+          <input type="number" id="wdAmount" placeholder="e.g. 15000" step="0.01" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:13px;">
+        </div>
+        <div class="form-group" style="margin:0;flex:2;min-width:160px;">
+          <label>Notes</label>
+          <input type="text" id="wdNotes" placeholder="e.g. April profits" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:13px;">
+        </div>
+        <button class="btn btn-primary" onclick="logWithdrawal()" style="white-space:nowrap;">＋ Log Withdrawal</button>
+        <button class="btn btn-ghost btn-sm" onclick="prefillLastMonthPnl()" style="white-space:nowrap;color:#a371f7;border-color:#a371f7;">Use Last Month P&L</button>
+      </div>
+      <table class="trade-table" style="width:100%">
+        <thead><tr><th>ID</th><th>Date</th><th>Month</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="withdrawalTbody"><tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No withdrawals logged yet.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Monthly Activity -->
+  <div class="activity-section" id="activitySection">
+    <div class="activity-header collapsible-header" onclick="toggleCollapse('activityBody','actCh')">
+      <h3>📋 Monthly Activity <span id="activityMonthLabel" style="color:var(--muted);font-weight:400;"></span><span id="actCh" class="collapse-chevron">▼</span></h3>
+      <span class="activity-total" id="activityTotal"></span>
+    </div>
+    <div id="activityBody" class="collapsible-body">
+      <div class="activity-empty">Loading…</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('options',this)">📉 Sell Puts</button>
+    <button class="tab-btn" onclick="switchTab('etfs',this)">📊 ETFs</button>
+    <button class="tab-btn" onclick="switchTab('stocks',this)">🏢 Stocks</button>
+    <button class="tab-btn" onclick="switchTab('watchlist',this); loadWatchlist()">👁 Watchlist</button>
+    <button class="tab-btn" onclick="switchTab('brief',this); loadBrief()">🗞 Market Brief</button>
+    <button class="tab-btn" onclick="switchTab('chat',this)">🤖 AI Chat</button>
+  </div>
+
+  <!-- Options Tab -->
+  <div class="tab-panel active" id="tab-options">
+    <div class="table-header">
+      <h2>Sell Put Options</h2>
+      <button class="btn btn-primary" onclick="openModal('option')">＋ Add Put Trade</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Date</th><th>Ticker</th><th>Strike</th><th>Expiry</th>
+            <th>Premium</th><th>Contracts</th><th>Collateral</th><th>Status</th>
+            <th>P&amp;L</th><th>Notes</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="optionsTbody"><tr><td colspan="12"><div class="spinner"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ETFs Tab -->
+  <div class="tab-panel" id="tab-etfs">
+    <div class="table-header">
+      <h2>ETF Trades</h2>
+      <button class="btn btn-primary" onclick="openModal('etf')">＋ Add ETF Trade</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Date</th><th>Ticker</th><th>Entry $</th><th>Qty</th>
+            <th>Exit $</th><th>Exit Date</th><th>Status</th><th>P&amp;L</th><th>Notes</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="etfsTbody"><tr><td colspan="11"><div class="spinner"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Stocks Tab -->
+  <div class="tab-panel" id="tab-stocks">
+    <div class="table-header">
+      <h2>Stock Trades</h2>
+      <button class="btn btn-primary" onclick="openModal('stock')">＋ Add Stock Trade</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Date</th><th>Ticker</th><th>Entry $</th><th>Qty</th>
+            <th>Exit $</th><th>Exit Date</th><th>Status</th><th>P&amp;L</th><th>Notes</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="stocksTbody"><tr><td colspan="11"><div class="spinner"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Watchlist Tab -->
+  <div class="tab-panel" id="tab-watchlist">
+
+    <!-- Add Ticker Form -->
+    <div class="watchlist-add-card">
+      <h3>➕ Add Ticker to Watchlist</h3>
+      <div class="watchlist-form">
+        <div class="form-group">
+          <label>Ticker</label>
+          <input type="text" id="wl_ticker" placeholder="AAPL" style="text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" id="wl_name" placeholder="Apple Inc.">
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select id="wl_category">
+            <option value="Big Tech">Big Tech</option>
+            <option value="Semiconductors">Semiconductors</option>
+            <option value="Leveraged ETF">Leveraged ETF</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Notes (optional)</label>
+          <input type="text" id="wl_notes" placeholder="Why you're watching this…">
+        </div>
+        <div>
+          <button class="btn btn-primary" onclick="addToWatchlist()">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Filters -->
+    <div class="cat-filters">
+      <button class="cat-filter-btn active" onclick="filterWatchlist('All', this)">All</button>
+      <button class="cat-filter-btn" onclick="filterWatchlist('Big Tech', this)">🖥 Big Tech</button>
+      <button class="cat-filter-btn" onclick="filterWatchlist('Semiconductors', this)">⚡ Semiconductors</button>
+      <button class="cat-filter-btn" onclick="filterWatchlist('Leveraged ETF', this)">🚀 Leveraged ETF</button>
+      <button class="cat-filter-btn" onclick="filterWatchlist('Other', this)">Other</button>
+    </div>
+
+    <!-- Watchlist Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Ticker</th><th>Name</th><th>Category</th><th>Added</th><th>Notes</th><th>Chart</th><th>Remove</th>
+          </tr>
+        </thead>
+        <tbody id="watchlistTbody"><tr><td colspan="7"><div class="spinner"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Market Brief Tab -->
+  <div class="tab-panel" id="tab-brief">
+    <div class="brief-header">
+      <h2>🗞 Market Brief &amp; Portfolio Advisor</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="brief-ts" id="briefTs"></span>
+        <button class="btn btn-primary btn-sm" onclick="loadBrief(true)">🔄 Refresh</button>
+      </div>
+    </div>
+    <div id="briefContent">
+      <div class="loading-brief">
+        <div>Click the <strong>Market Brief</strong> tab to load live data for your positions.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="tab-chat">
+    <div class="table-header" style="margin-bottom:16px;">
+      <h2>🤖 AI Portfolio Chat</h2>
+      <button class="btn btn-ghost btn-sm" onclick="clearChat()">🗑 Clear Chat</button>
+    </div>
+    <div class="chat-wrap">
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-empty" id="chatEmpty">
+          <p>Ask anything about your portfolio.</p>
+          <div class="chat-suggestions">
+            <button class="chat-suggest-btn" onclick="sendSuggestion(this)">What's my total credit collected this month?</button>
+            <button class="chat-suggest-btn" onclick="sendSuggestion(this)">Which positions are closest to the strike?</button>
+            <button class="chat-suggest-btn" onclick="sendSuggestion(this)">How much collateral do I have available?</button>
+            <button class="chat-suggest-btn" onclick="sendSuggestion(this)">What positions are expiring within 7 days?</button>
+            <button class="chat-suggest-btn" onclick="sendSuggestion(this)">Suggest a trade idea based on my cash available</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-footer" style="flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:10px;">
+          <textarea class="chat-input" id="chatInput" placeholder="Ask about your portfolio… or type 'log: sold 5 NVDA puts…' to log a trade" rows="1"
+            onkeydown="chatKeydown(event)" oninput="autoResizeChatInput(this)"></textarea>
+          <button class="chat-send" id="chatSendBtn" onclick="sendChat()">Send</button>
+        </div>
+        <div class="chat-hint">Tip: start with <strong>log:</strong> to parse and log a trade — e.g. <em>log: sold 2 TSLA puts $200 strike May 16 expiry $1.50 credit</em></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalIfBg(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">Add Trade</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="modalFormContainer"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modalSaveBtn" onclick="saveTrade()">Save Trade</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:5050/api';
+let currentModal = null; // { type, mode, id }
+let monthlyChart = null, pieChart = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+let selectedMonth = new Date().toISOString().slice(0, 7);
+
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('headerMonth').textContent =
+    new Date().toLocaleDateString('en-US', { month:'long', year:'numeric' });
+  loadAll();
+});
+
+async function loadAll() {
+  await Promise.all([loadMonths(), loadSummary(), loadOptions(), loadETFs(), loadStocks(), loadWithdrawals()]);
+}
+
+async function loadMonths() {
+  const months = await apiFetch('/months');
+  if (!months) return;
+  const sel = document.getElementById('monthSelect');
+  const now = new Date().toISOString().slice(0, 7);
+  sel.innerHTML = months.map(m => {
+    const label = fmtMonth(m) + (m === now ? ' (Current)' : '');
+    return `<option value="${m}" ${m === selectedMonth ? 'selected' : ''}>${label}</option>`;
+  }).join('');
+}
+
+function fmtMonth(m) {
+  const [y, mo] = m.split('-');
+  return new Date(+y, +mo - 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+
+async function onMonthChange(month) {
+  selectedMonth = month;
+  const now = new Date().toISOString().slice(0, 7);
+  const badge = document.getElementById('monthBadge');
+  const sub   = document.getElementById('monthSubtitle');
+  if (month === now) {
+    badge.textContent = 'Current Month';
+    badge.style.background = 'rgba(31,111,235,.15)';
+    badge.style.color = '#58a6ff';
+    sub.textContent = '';
+  } else {
+    badge.textContent = 'Historical';
+    badge.style.background = 'rgba(210,153,34,.15)';
+    badge.style.color = '#e3b341';
+    sub.textContent = 'Showing snapshot for ' + fmtMonth(month);
+  }
+  await Promise.all([loadSummary(), loadActivity(month), loadOptions(), loadETFs(), loadStocks()]);
+}
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+async function loadSummary() {
+  const s = await apiFetch('/summary?month=' + selectedMonth);
+  if (!s) return;
+
+  // Settings
+  document.getElementById('settingCapital').value = s.total_capital;
+  document.getElementById('settingGoalMin').value = s.goal_min;
+  document.getElementById('settingGoalMax').value = s.goal_max;
+
+  // Monthly income card
+  document.getElementById('monthlyIncome').textContent = fmt$(s.monthly_income);
+  document.getElementById('goalLabel').textContent = `Goal: ${fmt$(s.goal_min)}–${fmt$(s.goal_max)}`;
+  document.getElementById('incomePct').textContent = s.goal_pct + '%';
+  document.getElementById('incomeBar').style.width = Math.min(s.goal_pct, 100) + '%';
+  document.getElementById('incomeBar').className =
+    'progress-fill ' + (s.goal_pct >= 100 ? 'green' : s.goal_pct >= 60 ? 'yellow' : 'blue');
+
+  // Capital deployed card (fixed — now shows options collateral + ETF capital)
+  const totalDeployed    = s.collateral_used + s.etf_capital;
+  const totalDeployedPct = s.collateral_pct + s.etf_capital_pct;
+  document.getElementById('collateralUsed').textContent = fmt$(totalDeployed);
+  document.getElementById('collateralAvail').textContent = 'Cash: ' + fmt$(s.cash_available);
+  document.getElementById('collateralPct').textContent = Math.min(totalDeployedPct, 100).toFixed(1) + '% deployed';
+  document.getElementById('collateralBar').style.width = Math.min(s.collateral_pct, 100) + '%';
+  document.getElementById('etfBar').style.width = Math.min(s.etf_capital_pct, 100) + '%';
+  document.getElementById('capitalBreakdown').innerHTML =
+    `<span style="color:#58a6ff">■</span> Puts: ${fmt$(s.collateral_used)} &nbsp;` +
+    `<span style="color:#d29922">■</span> ETFs: ${fmt$(s.etf_capital)} &nbsp;` +
+    `<span style="color:var(--green)">■</span> Cash: ${fmt$(s.cash_available)}`;
+
+  // Open positions + win rate
+  document.getElementById('openPositions').textContent = s.total_open;
+  document.getElementById('openBreakdown').textContent =
+    `${s.open_options} Puts · ${s.open_etfs} ETFs · ${s.open_stocks} Stocks`;
+  document.getElementById('winRate').textContent = s.win_rate + '%';
+  document.getElementById('winRateSub').textContent = `${s.total_closed} closed trades`;
+
+  // YTD withdrawn
+  if (s.ytd_withdrawn !== undefined) {
+    document.getElementById('ytdWithdrawn').textContent = fmt$(s.ytd_withdrawn);
+  }
+
+  if (s.last_month_pnl !== undefined) _lastMonthPnl = s.last_month_pnl;
+  renderMonthlyChart(s.monthly_breakdown, s.goal_min, s.selected_month);
+  renderPieChart(s);
+  loadActivity(s.selected_month);
+}
+
+function renderMonthlyChart(data, goalMin, selMonth) {
+  const labels = Object.keys(data).map(m => {
+    const [y,mo] = m.split('-');
+    const label = new Date(+y, +mo-1).toLocaleDateString('en-US', { month:'short', year:'2-digit'});
+    return m === selMonth ? label + ' ◀' : label;
+  });
+  const values = Object.values(data).map(v => +v || 0);
+  const goal   = goalMin || +document.getElementById('settingGoalMin').value || 3000;
+
+  if (monthlyChart) monthlyChart.destroy();
+  const ctx = document.getElementById('monthlyChart').getContext('2d');
+  monthlyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Income ($)',
+          data: values,
+          backgroundColor: values.map(v => v >= goal ? '#2ea043aa' : '#1f6febaa'),
+          borderColor:     values.map(v => v >= goal ? '#2ea043' : '#1f6feb'),
+          borderWidth: 1.5,
+          borderRadius: 4
+        },
+        {
+          label: 'Goal Min',
+          data: labels.map(() => goal),
+          type: 'line',
+          borderColor: '#d29922',
+          borderWidth: 1.5,
+          borderDash: [5,4],
+          pointRadius: 0,
+          fill: false
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#8b949e', font:{size:11} } } },
+      scales: {
+        x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } },
+        y: { ticks: { color: '#8b949e', callback: v => '$'+v.toLocaleString() }, grid: { color: '#21262d' } }
+      }
+    }
+  });
+}
+
+function renderPieChart(s) {
+  if (pieChart) pieChart.destroy();
+  const ctx = document.getElementById('pieChart').getContext('2d');
+  pieChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Puts Collateral', 'ETF Capital', 'Available Cash'],
+      datasets: [{
+        data: [s.collateral_used, s.etf_capital, s.cash_available],
+        backgroundColor: ['#1f6febaa', '#d29922aa', '#2ea04344'],
+        borderColor:     ['#1f6feb',   '#d29922',   '#2ea043'],
+        borderWidth: 1.5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#8b949e', font:{size:11}, padding:10 } },
+        tooltip: { callbacks: { label: ctx => ' ' + fmt$(ctx.raw) } }
+      }
+    }
+  });
+}
+
+async function loadActivity(month) {
+  const data = await apiFetch('/monthly-activity/' + month);
+  const body  = document.getElementById('activityBody');
+  const label = document.getElementById('activityMonthLabel');
+  const total = document.getElementById('activityTotal');
+  label.textContent = '— ' + fmtMonth(month);
+
+  if (!data || !data.activity.length) {
+    body.innerHTML = `<div class="activity-empty">No closed trades in ${fmtMonth(month)}.</div>`;
+    total.textContent = '';
+    return;
+  }
+
+  const pnlColor = data.total_pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  total.innerHTML = `<span style="color:${pnlColor}">${data.total_pnl >= 0 ? '+' : ''}${fmt$(data.total_pnl)}</span>`;
+
+  body.innerHTML = `
+    <div class="activity-col-header">
+      <span>Type</span><span>Ticker</span><span>Detail</span><span>Closed</span><span>P&amp;L</span>
+    </div>` +
+    data.activity.map(a => `
+    <div class="activity-row">
+      <span class="activity-type">${a.type}</span>
+      <strong>${a.ticker}</strong>
+      <span style="color:var(--muted);font-size:12px;">${a.detail || a.notes || '—'}</span>
+      <span style="color:var(--muted)">${a.close_date}</span>
+      <span class="${a.pnl >= 0 ? 'pnl-pos' : 'pnl-neg'}">${a.pnl >= 0 ? '+' : ''}${fmt$(a.pnl)}</span>
+    </div>`).join('');
+}
+
+
+// ── Withdrawals ──────────────────────────────────────────────────────────────────
+let _lastMonthPnl = 0;
+
+async function loadWithdrawals() {
+  const rows = await apiFetch('/withdrawals') || [];
+  const tbody = document.getElementById('withdrawalTbody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px;">No withdrawals logged yet.</td></tr>';
+    return;
+  }
+  const year = new Date().getFullYear().toString();
+  const ytd  = rows.filter(r => String(r.Date || r.Month || '').startsWith(year))
+                   .reduce((s, r) => s + parseFloat(r.Amount || 0), 0);
+  const ytdEl = document.getElementById('withdrawalYtdLabel');
+  if (ytdEl) ytdEl.textContent = 'YTD: ' + fmt$(ytd);
+  tbody.innerHTML = rows.slice().reverse().map(r => [
+    '<tr>',
+    '<td>' + r.ID + '</td>',
+    '<td>' + (r.Date || '—') + '</td>',
+    '<td>' + (r.Month || '—') + '</td>',
+    '<td style="color:#a371f7;font-weight:600;">' + (r.Amount ? fmt$(r.Amount) : '—') + '</td>',
+    '<td style="color:var(--muted);font-size:12px;">' + (r.Notes || '') + '</td>',
+    '<td><button class="btn btn-danger btn-sm" onclick="deleteWithdrawal(' + r.ID + ')">\uD83D\uDDD1\uFE0F</button></td>',
+    '</tr>'
+  ].join('')).join('');
+  if (!document.getElementById('wdDate').value) {
+    document.getElementById('wdDate').value = new Date().toISOString().slice(0, 10);
+  }
+}
+
+async function logWithdrawal() {
+  const date   = document.getElementById('wdDate').value;
+  const amount = parseFloat(document.getElementById('wdAmount').value);
+  const notes  = document.getElementById('wdNotes').value.trim();
+  if (!date || isNaN(amount) || amount <= 0) { toast('Please fill in date and amount', 'error'); return; }
+  const month = date.slice(0, 7);
+  const res = await apiFetch('/withdrawals', 'POST', { Date: date, Month: month, Amount: amount, Notes: notes });
+  if (res) {
+    toast('\u2705 Withdrawal logged', 'success');
+    document.getElementById('wdAmount').value = '';
+    document.getElementById('wdNotes').value  = '';
+    loadWithdrawals();
+    loadSummary();
+  }
+}
+
+async function deleteWithdrawal(id) {
+  if (!confirm('Remove this withdrawal entry?')) return;
+  await apiFetch('/withdrawals/' + id, 'DELETE');
+  loadWithdrawals();
+  loadSummary();
+}
+
+function prefillLastMonthPnl() {
+  if (_lastMonthPnl > 0) {
+    document.getElementById('wdAmount').value = _lastMonthPnl.toFixed(2);
+    const parts = selectedMonth.split('-');
+    const lastM = new Date(+parts[0], +parts[1] - 2);
+    document.getElementById('wdNotes').value =
+      lastM.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) + ' profits';
+  } else {
+    toast('No last month P&L found', 'error');
+  }
+}
+
+// ── Tables ────────────────────────────────────────────────────────────────────
+async function loadOptions() {
+  const allRows = await apiFetch('/options') || [];
+  const rows = allRows.filter(r => {
+    if (String(r.Status || '').trim() === 'Open') return true;
+    const cd = String(r['Close Date'] || '').slice(0, 7);
+    return cd === selectedMonth;
+  });
+  const tbody = document.getElementById('optionsTbody');
+  if (!rows.length) { tbody.innerHTML = emptyRow(12, 'No put trades for ' + fmtMonth(selectedMonth)); return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.ID}</td>
+      <td>${r['Trade Date'] || '—'}</td>
+      <td><strong>${r.Ticker || '—'}</strong></td>
+      <td>${r.Strike ? '$'+r.Strike : '—'}</td>
+      <td>${r['Expiry Date'] || '—'}</td>
+      <td>${r.Premium ? '$'+r.Premium : '—'}</td>
+      <td>${r.Contracts || '—'}</td>
+      <td>${r.Collateral ? '$'+Number(r.Collateral).toLocaleString() : '—'}</td>
+      <td>${badge(r.Status)}</td>
+      <td>${pnlCell(r['P&L'])}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis">${r.Notes || ''}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-ghost btn-sm" onclick="editTrade('option',${r.ID})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTrade('options',${r.ID})">🗑</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+async function loadETFs() {
+  const allRows = await apiFetch('/etfs') || [];
+  const rows = allRows.filter(r => {
+    if (String(r.Status || '').trim() === 'Open') return true;
+    const ed = String(r['Exit Date'] || '').slice(0, 7);
+    return ed === selectedMonth;
+  });
+  const tbody = document.getElementById('etfsTbody');
+  if (!rows.length) { tbody.innerHTML = emptyRow(11, 'No ETF trades for ' + fmtMonth(selectedMonth)); return; }
+  tbody.innerHTML = equityRows(rows);
+}
+
+async function loadStocks() {
+  const allRows = await apiFetch('/stocks') || [];
+  const rows = allRows.filter(r => {
+    if (String(r.Status || '').trim() === 'Open') return true;
+    const ed = String(r['Exit Date'] || '').slice(0, 7);
+    return ed === selectedMonth;
+  });
+  const tbody = document.getElementById('stocksTbody');
+  if (!rows.length) { tbody.innerHTML = emptyRow(11, 'No stock trades for ' + fmtMonth(selectedMonth)); return; }
+  tbody.innerHTML = equityRows(rows, true);
+}
+
+function equityRows(rows, isStock=false) {
+  const type = isStock ? 'stock' : 'etf';
+  const endpoint = isStock ? 'stocks' : 'etfs';
+  return rows.map(r => `
+    <tr>
+      <td>${r.ID}</td>
+      <td>${r['Trade Date'] || '—'}</td>
+      <td><strong>${r.Ticker || '—'}</strong></td>
+      <td>${r['Entry Price'] ? '$'+r['Entry Price'] : '—'}</td>
+      <td>${r.Quantity || '—'}</td>
+      <td>${r['Exit Price'] ? '$'+r['Exit Price'] : '—'}</td>
+      <td>${r['Exit Date'] || '—'}</td>
+      <td>${badge(r.Status)}</td>
+      <td>${pnlCell(r['P&L'])}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis">${r.Notes || ''}</td>
+      <td>
+        <div class="action-btns">
+          <button class="btn btn-ghost btn-sm" onclick="editTrade('${type}',${r.ID})">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTrade('${endpoint}',${r.ID})">🗑</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal(type, prefill={}) {
+  currentModal = { type, mode: prefill.ID ? 'edit' : 'add', id: prefill.ID };
+  document.getElementById('modalTitle').textContent =
+    (prefill.ID ? 'Edit' : 'Add') + ' ' + typeLabel(type) + ' Trade';
+  document.getElementById('modalFormContainer').innerHTML = buildForm(type, prefill);
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  currentModal = null;
+}
+function closeModalIfBg(e) { if(e.target.id==='modalOverlay') closeModal(); }
+
+function typeLabel(t) { return t==='option'?'Put Option':t==='etf'?'ETF':'Stock'; }
+
+function buildForm(type, d={}) {
+  const today = new Date().toISOString().split('T')[0];
+  if (type === 'option') {
+    return `<div class="form-grid">
+      <div class="form-group"><label>Trade Date</label><input type="date" id="f_TradeDate" value="${d['Trade Date']||today}"></div>
+      <div class="form-group"><label>Ticker</label><input type="text" id="f_Ticker" placeholder="AAPL" value="${d.Ticker||''}" style="text-transform:uppercase"></div>
+      <div class="form-group"><label>Strike Price ($)</label><input type="number" id="f_Strike" placeholder="150" value="${d.Strike||''}" step="0.5"></div>
+      <div class="form-group"><label>Expiry Date</label><input type="date" id="f_ExpiryDate" value="${d['Expiry Date']||''}"></div>
+      <div class="form-group"><label>Premium / Contract ($)</label><input type="number" id="f_Premium" placeholder="2.50" value="${d.Premium||''}" step="0.01"></div>
+      <div class="form-group"><label>Contracts</label><input type="number" id="f_Contracts" placeholder="1" value="${d.Contracts||1}" min="1"></div>
+      <div class="form-group"><label>Collateral Required ($)</label><input type="number" id="f_Collateral" placeholder="15000" value="${d.Collateral||''}" step="100"></div>
+      <div class="form-group"><label>Status</label>
+        <select id="f_Status" onchange="toggleCloseFields()">
+          <option value="Open" ${d.Status==='Open'?'selected':''}>Open</option>
+          <option value="Expired" ${d.Status==='Expired'?'selected':''}>Expired (Profit)</option>
+          <option value="Closed" ${d.Status==='Closed'?'selected':''}>Closed Early</option>
+          <option value="Assigned" ${d.Status==='Assigned'?'selected':''}>Assigned</option>
+        </select>
+      </div>
+      <div class="form-group" id="f_CloseDateGroup" style="${!d.Status||d.Status==='Open'?'display:none':''}">
+        <label>Close / Expiry Date</label>
+        <input type="date" id="f_CloseDate" value="${d['Close Date']||today}">
+      </div>
+      <div class="form-group" id="f_ClosePremGroup" style="${!d.Status||d.Status==='Open'||d.Status==='Expired'?'display:none':''}">
+        <label>Close Premium ($)</label>
+        <input type="number" id="f_ClosePremium" placeholder="0.50" value="${d['Close Premium']||''}" step="0.01">
+      </div>
+      <div class="form-group full"><label>Notes</label><textarea id="f_Notes">${d.Notes||''}</textarea></div>
+    </div>`;
+  } else {
+    const isClosed = d.Status === 'Closed';
+    return `<div class="form-grid">
+      <div class="form-group"><label>Trade Date</label><input type="date" id="f_TradeDate" value="${d['Trade Date']||today}"></div>
+      <div class="form-group"><label>Ticker</label><input type="text" id="f_Ticker" placeholder="SPY" value="${d.Ticker||''}" style="text-transform:uppercase"></div>
+      <div class="form-group"><label>Entry Price ($)</label><input type="number" id="f_EntryPrice" placeholder="450.00" value="${d['Entry Price']||''}" step="0.01"></div>
+      <div class="form-group"><label>Quantity (shares)</label><input type="number" id="f_Quantity" placeholder="10" value="${d.Quantity||''}" min="1"></div>
+      <div class="form-group"><label>Status</label>
+        <select id="f_Status" onchange="toggleCloseFieldsEquity()">
+          <option value="Open" ${d.Status==='Open'||!d.Status?'selected':''}>Open</option>
+          <option value="Closed" ${d.Status==='Closed'?'selected':''}>Closed</option>
+        </select>
+      </div>
+      <div class="form-group" id="f_ExitDateGroup" style="${isClosed?'':'display:none'}">
+        <label>Exit Date</label><input type="date" id="f_ExitDate" value="${d['Exit Date']||today}">
+      </div>
+      <div class="form-group" id="f_ExitPriceGroup" style="${isClosed?'':'display:none'}">
+        <label>Exit Price ($)</label><input type="number" id="f_ExitPrice" placeholder="460.00" value="${d['Exit Price']||''}" step="0.01">
+      </div>
+      <div class="form-group full"><label>Notes</label><textarea id="f_Notes">${d.Notes||''}</textarea></div>
+    </div>`;
+  }
+}
+
+function toggleCloseFields() {
+  const s = document.getElementById('f_Status').value;
+  document.getElementById('f_CloseDateGroup').style.display  = s !== 'Open' ? '' : 'none';
+  document.getElementById('f_ClosePremGroup').style.display  = (s === 'Closed') ? '' : 'none';
+}
+function toggleCloseFieldsEquity() {
+  const s = document.getElementById('f_Status').value;
+  document.getElementById('f_ExitDateGroup').style.display  = s==='Closed' ? '' : 'none';
+  document.getElementById('f_ExitPriceGroup').style.display = s==='Closed' ? '' : 'none';
+}
+
+function gv(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim() : undefined;
+}
+
+async function saveTrade() {
+  const { type, mode, id } = currentModal;
+  let data = {};
+  const ticker = (gv('f_Ticker')||'').toUpperCase();
+
+  if (type === 'option') {
+    data = {
+      'Trade Date': gv('f_TradeDate'), 'Ticker': ticker,
+      'Strike': gv('f_Strike'), 'Expiry Date': gv('f_ExpiryDate'),
+      'Premium': gv('f_Premium'), 'Contracts': gv('f_Contracts'),
+      'Collateral': gv('f_Collateral'), 'Status': gv('f_Status'),
+      'Close Date': gv('f_CloseDate'), 'Close Premium': gv('f_ClosePremium'),
+      'Notes': gv('f_Notes')
+    };
+    if (!ticker || !data['Strike'] || !data['Expiry Date'] || !data['Premium']) {
+      toast('Please fill Ticker, Strike, Expiry, and Premium', 'error'); return;
+    }
+  } else {
+    data = {
+      'Trade Date': gv('f_TradeDate'), 'Ticker': ticker,
+      'Entry Price': gv('f_EntryPrice'), 'Quantity': gv('f_Quantity'),
+      'Status': gv('f_Status'), 'Exit Date': gv('f_ExitDate'),
+      'Exit Price': gv('f_ExitPrice'), 'Notes': gv('f_Notes')
+    };
+    if (!ticker || !data['Entry Price'] || !data['Quantity']) {
+      toast('Please fill Ticker, Entry Price, and Quantity', 'error'); return;
+    }
+  }
+
+  const endpoint = type==='option' ? 'options' : type==='etf' ? 'etfs' : 'stocks';
+  let ok;
+  if (mode === 'add') {
+    ok = await apiFetch(`/${endpoint}`, 'POST', data);
+  } else {
+    ok = await apiFetch(`/${endpoint}/${id}`, 'PUT', data);
+  }
+  if (ok) {
+    toast(mode==='add' ? '✅ Trade added!' : '✅ Trade updated!', 'success');
+    closeModal();
+    loadAll();
+  }
+}
+
+async function editTrade(type, id) {
+  const endpoint = type==='option' ? 'options' : type==='etf' ? 'etfs' : 'stocks';
+  const rows = await apiFetch(`/${endpoint}`) || [];
+  const row = rows.find(r => String(r.ID) === String(id));
+  if (row) openModal(type, row);
+}
+
+async function deleteTrade(endpoint, id) {
+  if (!confirm('Delete this trade?')) return;
+  const ok = await apiFetch(`/${endpoint}/${id}`, 'DELETE');
+  if (ok) { toast('🗑 Trade deleted', 'success'); loadAll(); }
+}
+
+async function saveSettings() {
+  const data = {
+    'Total Capital':    document.getElementById('settingCapital').value,
+    'Monthly Goal Min': document.getElementById('settingGoalMin').value,
+    'Monthly Goal Max': document.getElementById('settingGoalMax').value
+  };
+  const ok = await apiFetch('/settings', 'PUT', data);
+  if (ok) { toast('✅ Settings saved!', 'success'); loadSummary(); }
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+async function apiFetch(path, method='GET', body=null) {
+  try {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const r = await fetch(API + path, opts);
+    if (!r.ok) throw new Error(await r.text());
+    return await r.json();
+  } catch(e) {
+    console.error(e);
+    toast('❌ Server error: ' + e.message, 'error');
+    return null;
+  }
+}
+
+function fmt$(v) {
+  const n = parseFloat(v);
+  if (isNaN(n)) return '—';
+  return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', {minimumFractionDigits:0, maximumFractionDigits:0});
+}
+
+function badge(status) {
+  if (!status) return '';
+  const cls = status.toLowerCase().replace(/\s+/g,'');
+  return `<span class="badge badge-${cls}">${status}</span>`;
+}
+
+function pnlCell(val) {
+  const n = parseFloat(val);
+  if (isNaN(n) || val === null || val === undefined) return '<span style="color:var(--muted)">—</span>';
+  const cls = n >= 0 ? 'pnl-pos' : 'pnl-neg';
+  return `<span class="${cls}">${n >= 0 ? '+' : ''}${fmt$(n)}</span>`;
+}
+
+function emptyRow(cols, msg) {
+  return `<tr class="empty-row"><td colspan="${cols}">${msg}</td></tr>`;
+}
+
+let _toastTimer;
+function toast(msg, type='success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'show ' + type;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.className = '', 3000);
+}
+
+// ── Watchlist ──────────────────────────────────────────────────────────────────
+let _watchlistData = [];
+let _watchlistFilter = 'All';
+
+async function loadWatchlist() {
+  const data = await apiFetch('/watchlist');
+  if (!data) return;
+  _watchlistData = Array.isArray(data) ? data : [];
+  renderWatchlist();
+}
+
+function filterWatchlist(cat, btn) {
+  _watchlistFilter = cat;
+  document.querySelectorAll('.cat-filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderWatchlist();
+}
+
+function renderWatchlist() {
+  const tbody = document.getElementById('watchlistTbody');
+  const rows = _watchlistFilter === 'All'
+    ? _watchlistData
+    : _watchlistData.filter(r => r.Category === _watchlistFilter);
+
+  if (!rows.length) {
+    tbody.innerHTML = emptyRow(7, _watchlistFilter === 'All' ? 'No tickers in watchlist yet. Add one above!' : 'No tickers in this category.');
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const catKey = (r.Category || 'other').toLowerCase().replace(/[\s\/]+/g, '');
+    return `<tr>
+      <td><strong>${r.Ticker}</strong></td>
+      <td>${r.Name || '—'}</td>
+      <td><span class="wl-cat-badge wl-cat-${catKey}">${r.Category || '—'}</span></td>
+      <td style="color:var(--muted)">${r['Added Date'] || '—'}</td>
+      <td style="color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis">${r.Notes || '—'}</td>
+      <td><button class="btn btn-sm" style="background:rgba(31,111,235,.15);color:#58a6ff;border:1px solid rgba(31,111,235,.35);" onclick="openChart('${r.Ticker}')">📈 Chart</button></td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeFromWatchlist('${r.Ticker}')">✕ Remove</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function addToWatchlist() {
+  const ticker   = (document.getElementById('wl_ticker').value || '').toUpperCase().trim();
+  const name     = document.getElementById('wl_name').value.trim();
+  const category = document.getElementById('wl_category').value;
+  const notes    = document.getElementById('wl_notes').value.trim();
+
+  if (!ticker) { toast('Please enter a ticker symbol', 'error'); return; }
+
+  const ok = await apiFetch('/watchlist', 'POST', { ticker, name, category, notes });
+  if (ok) {
+    toast(`✅ ${ticker} added to watchlist!`, 'success');
+    document.getElementById('wl_ticker').value = '';
+    document.getElementById('wl_name').value = '';
+    document.getElementById('wl_notes').value = '';
+    loadWatchlist();
+  }
+}
+
+async function removeFromWatchlist(ticker) {
+  if (!confirm(`Remove ${ticker} from your watchlist?`)) return;
+  const ok = await apiFetch(`/watchlist/${ticker}`, 'DELETE');
+  if (ok) {
+    toast(`🗑 ${ticker} removed`, 'success');
+    loadWatchlist();
+  }
+}
+
+// ── Market Brief ──────────────────────────────────────────────────────────────
+function toggleCollapse(bodyId, chevronId) {
+  const body = document.getElementById(bodyId);
+  const ch   = document.getElementById(chevronId);
+  if (!body) return;
+  const collapsed = body.classList.toggle('collapsed');
+  if (ch) ch.classList.toggle('collapsed', collapsed);
+}
+
+let briefLoaded = false;
+
+async function loadBrief(force=false) {
+  if (briefLoaded && !force) return;
+  const container = document.getElementById('briefContent');
+  container.innerHTML = `<div class="loading-brief"><div class="spinner"></div><div style="margin-top:8px">Fetching live prices and building your personalized plan…</div></div>`;
+
+  const data = await apiFetch('/brief');
+  if (!data) {
+    container.innerHTML = `<div class="loading-brief">
+      <div style="color:var(--red);font-size:15px;margin-bottom:8px;">⚠️ Could not reach the server</div>
+      <div>Make sure the server is running, then click <strong>Refresh</strong>.</div>
+    </div>`;
+    briefLoaded = false;
+    return;
+  }
+
+  briefLoaded = true;
+  document.getElementById('briefTs').textContent = 'Updated: ' + data.generated_at;
+
+  const ph   = data.portfolio_health || { positions: data.positions || [], alerts: data.alerts || [] };
+  const opps = data.opportunities    || [];
+  const plan = data.daily_plan       || null;
+  const tip  = data.learning         || null;
+  const ac   = data.ai_commentary    || null;
+  const mp   = data.market_pulse     || { news: data.news || [] };
+  const erRaw     = data.event_risk        || {};
+  const er        = erRaw.events   || [];
+  const erUpcoming = erRaw.upcoming || [];
+
+  // ── 1. Portfolio Health ──────────────────────────────────────────────────
+  const alertsHtml = ph.alerts.length
+    ? ph.alerts.map(a => `<div class="alert-item alert-${a.level}">${a.msg}</div>`).join('')
+    : `<div class="alert-item alert-success">✅ All positions look healthy. No urgent alerts right now.</div>`;
+
+  const posHtml = ph.positions.length ? ph.positions.map(p => {
+    if (p.type === 'Put') {
+      const flagCls   = p.status_flag === 'itm' ? 'flag-itm' : p.status_flag === 'near' ? 'flag-near' : 'flag-safe';
+      const flagLabel = p.status_flag === 'itm' ? '🔴 ITM' : p.status_flag === 'near' ? '🟡 Near Strike' : p.status_flag === 'watch' ? '👀 Watch' : '🟢 Safe';
+      const dayChg    = p.day_change_pct != null
+        ? `<span style="color:${p.day_change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${p.day_change_pct >= 0 ? '+' : ''}${p.day_change_pct}%</span>` : '—';
+      return `<div class="pos-card">
+        <div class="pos-card-header">
+          <div style="display:flex;align-items:center;gap:10px;"><span class="pos-ticker">${p.ticker}</span><span class="pos-type">Sell Put</span></div>
+          <span class="${flagCls}" style="font-size:12px;font-weight:700;">${flagLabel}</span>
+        </div>
+        <div class="pos-details">
+          <div>Price <span>${p.current_price != null ? '$'+p.current_price : '—'}</span></div>
+          <div>Day Chg <span>${dayChg}</span></div>
+          <div>Strike <span>$${p.strike}</span></div>
+          <div>Distance <span class="${flagCls}">${p.dist_from_strike_pct != null ? p.dist_from_strike_pct+'%' : '—'}</span></div>
+          <div>Expiry <span>${p.expiry || '—'}</span></div>
+          <div>DTE <span style="color:${p.days_left != null && p.days_left <= 7 ? 'var(--yellow)' : 'var(--text)'}">${p.days_left != null ? p.days_left+'d' : '—'}</span></div>
+          <div>Contracts <span>${p.contracts}</span></div>
+          <div>Max Profit <span style="color:var(--green)">+${fmt$(p.max_profit)}</span></div>
+        </div>
+      </div>`;
+    } else if (p.type === 'Call') {
+      const flagCls   = p.status_flag === 'itm' ? 'flag-itm' : p.status_flag === 'near' ? 'flag-near' : 'flag-safe';
+      const flagLabel = p.status_flag === 'itm' ? '🔴 ITM — At Risk' : p.status_flag === 'near' ? '🟡 Near Strike' : p.status_flag === 'watch' ? '👀 Watch' : '🟢 Safe';
+      const dayChg    = p.day_change_pct != null
+        ? `<span style="color:${p.day_change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${p.day_change_pct >= 0 ? '+' : ''}${p.day_change_pct}%</span>` : '—';
+      return `<div class="pos-card">
+        <div class="pos-card-header">
+          <div style="display:flex;align-items:center;gap:10px;"><span class="pos-ticker">${p.ticker}</span><span class="pos-type">Covered Call</span></div>
+          <span class="${flagCls}" style="font-size:12px;font-weight:700;">${flagLabel}</span>
+        </div>
+        <div class="pos-details">
+          <div>Price <span>${p.current_price != null ? '$'+p.current_price : '—'}</span></div>
+          <div>Day Chg <span>${dayChg}</span></div>
+          <div>Strike <span>$${p.strike}</span></div>
+          <div>Below Strike <span class="flag-safe">${p.dist_from_strike_pct != null ? p.dist_from_strike_pct+'%' : '—'}</span></div>
+          <div>Expiry <span>${p.expiry || '—'}</span></div>
+          <div>DTE <span style="color:${p.days_left != null && p.days_left <= 7 ? 'var(--yellow)' : 'var(--text)'}">${p.days_left != null ? p.days_left+'d' : '—'}</span></div>
+          <div>Contracts <span>${p.contracts}</span></div>
+          <div>Max Profit <span style="color:var(--green)">+${fmt$(p.max_profit)}</span></div>
+        </div>
+      </div>`;
+    } else {
+      const upnl = p.unrealized_pnl, upct = p.unrealized_pct;
+      const pnlColor = upnl != null ? (upnl >= 0 ? 'var(--green)' : 'var(--red)') : 'var(--muted)';
+      const dayChg   = p.day_change_pct != null
+        ? `<span style="color:${p.day_change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">${p.day_change_pct >= 0 ? '+' : ''}${p.day_change_pct}%</span>` : '—';
+      return `<div class="pos-card">
+        <div class="pos-card-header">
+          <div style="display:flex;align-items:center;gap:10px;"><span class="pos-ticker">${p.ticker}</span><span class="pos-type">Equity</span></div>
+          <span style="font-size:12px;font-weight:700;color:${pnlColor}">${upnl != null ? (upnl >= 0 ? '+' : '') + fmt$(upnl) + (upct != null ? ' ('+upct+'%)' : '') : '—'}</span>
+        </div>
+        <div class="pos-details">
+          <div>Price <span>${p.current_price != null ? '$'+p.current_price : '—'}</span></div>
+          <div>Day Chg <span>${dayChg}</span></div>
+          <div>Entry <span>$${p.entry_price}</span></div>
+          <div>Qty <span>${p.quantity} shares</span></div>
+        </div>
+      </div>`;
+    }
+  }).join('') : `<div style="color:var(--muted);font-style:italic;padding:12px 0;">No open positions. Add trades to see live monitoring.</div>`;
+
+  // ── 1b. Event Risk Lookup ────────────────────────────────────────────────
+  const erByTicker = {};
+  let macroEvents = [];
+  er.forEach(e => {
+    if (e.type === 'macro') { macroEvents.push(e); }
+    else if (e.ticker)      { erByTicker[e.ticker] = e; }
+  });
+  const macroBarHtml = macroEvents.length
+    ? macroEvents.map(e => `<div class="macro-event-bar">${e.label} — macro volatility expected. All suggestions carry elevated risk today.</div>`).join('')
+    : '';
+
+  const earningsAheadHtml = erUpcoming.length
+    ? `<div class="earnings-ahead-bar">
+        <span class="earnings-ahead-label">📅 Next 2 Weeks</span>
+        ${erUpcoming.map(u => {
+          const cls = u.days_away <= 3 ? 'soon' : u.days_away <= 7 ? 'near' : '';
+          const lbl = u.ticker === 'FED' ? u.label + ' ' + u.date_str : u.ticker + ' ' + u.date_str;
+          return `<span class="earnings-ahead-chip ${cls}">${lbl}</span>`;
+        }).join('')}
+      </div>`
+    : '';
+
+  // ── 2. Daily Plan Banner ─────────────────────────────────────────────────
+  const scoreColor = { good:'var(--green)', watch:'var(--yellow)', caution:'var(--red)' };
+  const scoreLabel = { good:'🟢 Good',      watch:'🟡 Watch',      caution:'🔴 Caution' };
+
+  let planHtml = '';
+  if (plan) {
+    const cashFmt = '$' + Number(plan.cash_available).toLocaleString('en-US', {maximumFractionDigits: 0});
+
+    const tradeCards = plan.top_trades && plan.top_trades.length
+      ? plan.top_trades.map(o => {
+          const badgeCls = o.strategy === 'CSP' ? 'plan-strategy-csp'
+                         : o.strategy === 'Spread' ? 'plan-strategy-spread'
+                         : 'plan-strategy-levbuy';
+          const dotCls   = o.score === 'good' ? 'plan-score-good' : o.score === 'watch' ? 'plan-score-watch' : 'plan-score-caution';
+          const dayChgStr = o.day_change_pct != null
+            ? `<span style="color:${o.day_change_pct >= 0 ? 'var(--green)' : 'var(--red)'};margin-left:6px">${o.day_change_pct >= 0 ? '+' : ''}${o.day_change_pct}%</span>`
+            : '';
+          // Extra stat line: gain estimate for LevETF Buy, premium for options
+          const statLine = o.strategy === 'LevETF Buy'
+            ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:12px;font-size:12px;">
+                <span>🎯 Target <strong style="color:var(--green);">$${o.target_price}</strong> <span style="color:var(--muted)">(+6%)</span></span>
+                <span>🛑 Stop <strong style="color:var(--red);">$${o.stop_price}</strong> <span style="color:var(--muted)">(-4%)</span></span>
+                <span>📈 Est. gain <strong style="color:var(--green);">+$${Number(o.est_gain).toLocaleString('en-US',{maximumFractionDigits:0})}</strong></span>
+                <span>⚠️ Max loss <strong style="color:var(--red);">-$${Number(o.max_loss).toLocaleString('en-US',{maximumFractionDigits:0})}</strong></span>
+                <span>💵 Capital <strong>$${Number(o.capital_needed).toLocaleString('en-US',{maximumFractionDigits:0})}</strong> <span style="color:var(--muted)">(10% of cash, max $2K)</span></span>
+              </div>`
+            : '';
+          return `<div class="plan-trade">
+            <div class="plan-trade-header">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="plan-trade-ticker">${o.ticker}</span>
+                <span style="color:var(--muted);font-size:13px;">$${o.price}${dayChgStr}</span>
+              </div>
+              <span class="plan-strategy-badge ${badgeCls}">${o.strategy}</span>
+            </div>
+            <div class="plan-trade-action"><span class="plan-score-dot ${dotCls}"></span>${o.action}</div>
+            ${statLine}
+            <div class="plan-trade-note">💡 ${o.condition_note}</div>
+            ${erByTicker[o.ticker] ? `<div class="event-risk-badge event-risk-${erByTicker[o.ticker].severity}">${erByTicker[o.ticker].label}</div>` : ''}
+          </div>`;
+        }).join('')
+      : `<div class="plan-empty">No watchlist tickers available for new trades right now. Add tickers to your Watchlist to get personalized suggestions.</div>`;
+
+    const freeingHtml = plan.freeing_soon && plan.freeing_soon.length
+      ? `<div class="plan-freeing">⏰ <strong>${plan.freeing_soon.map(p => p.ticker).join(', ')}</strong> ${plan.freeing_soon.length === 1 ? 'expires' : 'expire'} within 14 days — releasing ~<strong>$${Number(plan.freeing_capital).toLocaleString('en-US', {maximumFractionDigits:0})}</strong> in collateral. Plan your next trade now.</div>`
+      : '';
+
+    planHtml = `<div class="plan-banner">
+      <div class="plan-banner-header">
+        <div class="plan-banner-title">📋 Your Plan for Today</div>
+        <div style="text-align:right;">
+          <div class="plan-cash-label">Available Capital</div>
+          <div class="plan-cash-value">${cashFmt}</div>
+        </div>
+      </div>
+      ${macroBarHtml}
+      <div class="plan-trades">${tradeCards}</div>
+      ${freeingHtml}
+      <div class="plan-disclaimer">📌 Estimates assume ~30 DTE. Always verify live premiums and IV rank on Robinhood before placing a trade.</div>
+    </div>`;
+  }
+
+  // ── 2b. Full Opportunity Scanner table ───────────────────────────────────
+  const oppsHtml = opps.length
+    ? `<div class="opp-table-wrap"><table class="opp-table">
+        <thead><tr><th>Ticker</th><th>Price</th><th>Day Chg</th><th>Score</th><th>Strategy</th><th>Strike(s) / Shares</th><th>Est. Gain / Credit</th><th>Capital / Collateral</th><th>Return %</th><th>Conditions</th></tr></thead>
+        <tbody>${opps.map(o => {
+          const isLev      = o.strategy === 'LevETF Buy';
+          const strikeStr  = isLev
+            ? `${Number(o.shares).toLocaleString()} shares → $${o.target_price}`
+            : o.long_strike ? `$${o.short_strike} / $${o.long_strike}` : `$${o.short_strike}`;
+          const badgeStyle = isLev
+            ? 'background:rgba(88,166,255,.18);color:#58a6ff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;'
+            : o.strategy === 'CSP'
+              ? 'background:rgba(46,160,67,.18);color:#3fb950;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;'
+              : 'background:rgba(210,153,34,.18);color:#e3b341;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;';
+          const gainVal    = isLev ? o.est_gain : o.est_premium;
+          const capVal     = o.total_collateral;
+          const pct        = o.premium_pct != null ? o.premium_pct : null;
+          const pctColor   = pct == null ? 'var(--muted)' : pct >= 1.5 ? 'var(--green)' : pct >= 1.0 ? 'var(--yellow)' : 'var(--muted)';
+          const pctStr     = pct != null ? pct.toFixed(2) + '%' : '—';
+          return `<tr>
+            <td><strong>${o.ticker}</strong></td>
+            <td>$${o.price}</td>
+            <td style="color:${o.day_change_pct == null ? 'var(--muted)' : o.day_change_pct >= 0 ? 'var(--green)' : 'var(--red)'}">
+              ${o.day_change_pct != null ? (o.day_change_pct >= 0 ? '+' : '') + o.day_change_pct + '%' : '—'}</td>
+            <td style="color:${scoreColor[o.score]||'var(--muted)'};font-weight:700;">${scoreLabel[o.score]||o.score}</td>
+            <td><span style="${badgeStyle}">${o.strategy}</span></td>
+            <td>${strikeStr}</td>
+            <td style="color:var(--green);font-weight:600;">+$${gainVal != null ? Number(gainVal).toLocaleString() : '—'}</td>
+            <td style="color:var(--muted);">$${capVal != null ? Number(capVal).toLocaleString() : '—'}</td>
+            <td style="color:${pctColor};font-weight:700;">${pctStr}</td>
+            <td style="color:var(--muted);font-size:11px;white-space:normal;max-width:160px;">${o.condition_note}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      <div class="opp-note">📌 Options: per 1 contract / 1 spread, strikes ~9% OTM at ~30 DTE. LevETF Buy: sized at 50% of available cash, target +10% exit. Verify on Robinhood before trading.</div>`
+    : `<div style="color:var(--muted);font-style:italic;padding:12px 0;">Add tickers to your Watchlist to see personalized opportunities here.</div>`;
+
+  // ── 3. Learning Corner ───────────────────────────────────────────────────
+  let learningHtml = '';
+  if (tip) {
+    const steps = tip.how_to && tip.how_to.length
+      ? `<ol class="learn-steps">${tip.how_to.map(s => `<li>${s}</li>`).join('')}</ol>` : '';
+    learningHtml = `
+      <div class="learn-topic">${tip.topic}</div>
+      ${tip.why_now ? `<div class="learn-why">${tip.why_now}</div>` : ''}
+      <div class="learn-concept">${tip.concept}</div>
+      ${steps}
+      ${tip.rule ? `<div class="learn-rule">${tip.rule}</div>` : ''}`;
+  } else {
+    learningHtml = `<div style="color:var(--muted);font-style:italic;">No tip available.</div>`;
+  }
+
+  // ── 4. Market Pulse ──────────────────────────────────────────────────────
+  const newsHtml = mp.news.length
+    ? mp.news.map(n => `<div class="news-item">
+        <span class="news-ticker">${n.ticker}</span>
+        <span class="news-title">${n.url ? `<a href="${n.url}" target="_blank">${n.title}</a>` : n.title}</span>
+        <span class="news-date">${n.date}</span>
+      </div>`).join('')
+    : `<div style="color:var(--muted);font-style:italic;">No recent news available for your open positions.</div>`;
+
+  // ── AI Commentary ────────────────────────────────────────────────────────
+  let aiCommentaryHtml = '';
+  if (ac) {
+    aiCommentaryHtml = `
+      <div class="ai-commentary">
+        <div class="ai-commentary-header">
+          <h3>🤖 AI Market Commentary</h3>
+          <span class="ai-badge">LIVE · PERSONALIZED</span>
+        </div>
+        ${ac.what_moved ? `<div class="ai-what-moved ai-para"><div class="ai-para-label">What Moved</div>${ac.what_moved}</div>` : ''}
+        ${ac.portfolio_impact ? `<div class="ai-impact ai-para"><div class="ai-para-label">Your Portfolio</div>${ac.portfolio_impact}</div>` : ''}
+        ${ac.watch_for ? `<div class="ai-watch ai-para"><div class="ai-para-label">Watch For</div>${ac.watch_for}</div>` : ''}
+      </div>`;
+  }
+
+  // ── Assemble layout ──────────────────────────────────────────────────────
+  container.innerHTML = `
+    ${aiCommentaryHtml}
+    ${earningsAheadHtml}
+    ${planHtml}
+    <div class="brief-grid">
+
+      <\!-- Portfolio Health — full width -->
+      <div class="brief-section brief-full">
+        <div class="collapsible-header" onclick="toggleCollapse('phBody','phCh')" style="margin:-18px -18px 0;padding:14px 18px;border-radius:var(--radius) var(--radius) 0 0;"><h3 style="margin:0;">🏥 Portfolio Health <span id="phCh" class="collapse-chevron">▼</span></h3></div>
+        <div id="phBody" class="collapsible-body" style="margin-top:14px;">${alertsHtml}<div style="margin-top:14px;">${posHtml}</div></div>
+      </div>
+
+      <\!-- Full Opportunity Scanner -->
+      <div class="brief-section">
+        <div class="collapsible-header" onclick="toggleCollapse('oppBody','oppCh')" style="margin:-18px -18px 0;padding:14px 18px;border-radius:var(--radius) var(--radius) 0 0;"><h3 style="margin:0;">🔭 Opportunity Scanner <span id="oppCh" class="collapse-chevron">▼</span></h3></div>
+        <div id="oppBody" class="collapsible-body" style="margin-top:14px;"><div style="font-size:12px;color:var(--muted);margin-bottom:12px;">All watchlist tickers scored — CSP when capital allows ($15K+), spread when tighter.</div>${oppsHtml}</div>
+      </div>
+
+      <!-- Learning Corner -->
+      <div class="brief-section">
+        <h3>📚 Learning Corner</h3>
+        ${learningHtml}
+      </div>
+
+      <!-- Market Pulse — full width -->
+      <div class="brief-section brief-full">
+        <h3>📰 Market Pulse — Latest News</h3>
+        ${newsHtml}
+      </div>
+
+    </div>`;
+}
+
+// ── TradingView Chart Modal ───────────────────────────────────────────────────
+function openChart(ticker) {
+  const modal = document.getElementById('tvModal');
+  document.getElementById('tvModalTitle').textContent = `📈 ${ticker}`;
+  const body = document.getElementById('tvModalBody');
+  // Rebuild iframe each time to force fresh chart load
+  body.innerHTML = `<iframe
+    src="https://www.tradingview.com/widgetembed/?frameElementId=tv_chart&symbol=${encodeURIComponent(ticker)}&interval=D&hidesidetoolbar=0&hidetoptoolbar=0&symboledit=1&saveimage=1&toolbarbg=161b22&studies=BB%40tv-basicstudies%1FMASimple%40tv-basicstudies%3A%7B%22length%22%3A200%7D%1FRSI%40tv-basicstudies%1FMACD%40tv-basicstudies&theme=dark&style=1&timezone=exchange&withdateranges=1&showpopupbutton=1&allow_symbol_change=1&calendar=1&hotlist=1&news=1&locale=en"
+    allowtransparency="true"
+    allowfullscreen="true"
+  ></iframe>`;
+  modal.classList.add('open');
+  document.addEventListener('keydown', _tvEscClose);
+}
+
+function closeChart() {
+  const modal = document.getElementById('tvModal');
+  modal.classList.remove('open');
+  document.getElementById('tvModalBody').innerHTML = '';
+  document.removeEventListener('keydown', _tvEscClose);
+}
+
+function _tvEscClose(e) { if (e.key === 'Escape') closeChart(); }
+
+// ── AI Chat ───────────────────────────────────────────────────────────────────
+let chatHistory = [];  // [{role, content}]
+
+function autoResizeChatInput(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function chatKeydown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+}
+
+function sendSuggestion(btn) {
+  const input = document.getElementById('chatInput');
+  input.value = btn.textContent.trim();
+  sendChat();
+}
+
+function clearChat() {
+  chatHistory = [];
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML = `<div class="chat-empty" id="chatEmpty">
+    <p>Ask anything about your portfolio.</p>
+    <div class="chat-suggestions">
+      <button class="chat-suggest-btn" onclick="sendSuggestion(this)">What's my total credit collected this month?</button>
+      <button class="chat-suggest-btn" onclick="sendSuggestion(this)">Which positions are closest to the strike?</button>
+      <button class="chat-suggest-btn" onclick="sendSuggestion(this)">How much collateral do I have available?</button>
+      <button class="chat-suggest-btn" onclick="sendSuggestion(this)">What positions are expiring within 7 days?</button>
+      <button class="chat-suggest-btn" onclick="sendSuggestion(this)">Suggest a trade idea based on my cash available</button>
+    </div>
+  </div>`;
+}
+
+async function sendChat() {
+  const input   = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSendBtn');
+  const message = input.value.trim();
+  if (!message || sendBtn.disabled) return;
+
+  // Hide empty state
+  const emptyEl = document.getElementById('chatEmpty');
+  if (emptyEl) emptyEl.remove();
+
+  input.value = '';
+  input.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  // Detect log: prefix → trade parse flow
+  if (/^log:/i.test(message)) {
+    const tradeText = message.replace(/^log:/i, '').trim();
+    appendChatMsg('user', message);
+    await parseTrade(tradeText);
+    sendBtn.disabled = false;
+    input.focus();
+    return;
+  }
+
+  // Normal chat flow
+  appendChatMsg('user', message);
+  chatHistory.push({ role: 'user', content: message });
+
+  const thinkId = 'thinking-' + Date.now();
+  appendThinking(thinkId);
+
+  try {
+    const res = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, history: chatHistory.slice(0, -1) })
+    });
+    const data = await res.json();
+    removeEl(thinkId);
+
+    if (data.error) {
+      appendChatError(data.error);
+    } else {
+      appendChatMsg('assistant', data.reply);
+      chatHistory.push({ role: 'assistant', content: data.reply });
+    }
+  } catch(e) {
+    removeEl(thinkId);
+    appendChatError('Could not reach the server. Is it running?');
+  }
+
+  sendBtn.disabled = false;
+  input.focus();
+}
+
+async function parseTrade(tradeText) {
+  const thinkId = 'thinking-' + Date.now();
+  appendThinking(thinkId);
+
+  try {
+    const res  = await fetch(API + '/parse-trade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: tradeText })
+    });
+    const data = await res.json();
+    removeEl(thinkId);
+
+    if (data.error) { appendChatError(data.error); return; }
+    renderTradeConfirmCard(data.parsed);
+  } catch(e) {
+    removeEl(thinkId);
+    appendChatError('Could not reach the server. Is it running?');
+  }
+}
+
+function renderTradeConfirmCard(p) {
+  const msgs = document.getElementById('chatMessages');
+  const card = document.createElement('div');
+  card.className = 'chat-msg assistant';
+
+  const isOption = p.trade_type === 'Put' || p.trade_type === 'Call';
+  const missing  = (p.missing_fields || []).join(', ');
+
+  let fieldsHtml = '';
+  if (isOption) {
+    fieldsHtml = `
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Type</span><span class="trade-confirm-value">${p.trade_type}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Ticker</span><span class="trade-confirm-value">${p.ticker || '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Strike</span><span class="trade-confirm-value">$${p.strike ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Expiry</span><span class="trade-confirm-value">${p.expiry || '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Premium</span><span class="trade-confirm-value">$${p.premium ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Contracts</span><span class="trade-confirm-value">${p.contracts ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Collateral</span><span class="trade-confirm-value">$${p.collateral ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Trade Date</span><span class="trade-confirm-value">${p.trade_date || '—'}</span></div>
+    `;
+  } else {
+    fieldsHtml = `
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Type</span><span class="trade-confirm-value">${p.trade_type}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Ticker</span><span class="trade-confirm-value">${p.ticker || '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Entry Price</span><span class="trade-confirm-value">$${p.entry_price ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Quantity</span><span class="trade-confirm-value">${p.quantity ?? '—'}</span></div>
+      <div class="trade-confirm-field"><span class="trade-confirm-label">Trade Date</span><span class="trade-confirm-value">${p.trade_date || '—'}</span></div>
+    `;
+  }
+
+  const cardId = 'confirm-' + Date.now();
+  card.innerHTML = `
+    <div class="chat-label">AI</div>
+    <div class="trade-confirm-card" id="${cardId}">
+      <div class="trade-confirm-title">📋 Trade Parsed — Please Confirm</div>
+      <div class="trade-confirm-grid">${fieldsHtml}</div>
+      ${missing ? `<div class="trade-confirm-missing">⚠️ Uncertain fields: ${missing}</div>` : ''}
+      ${p.notes ? `<div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Notes: ${p.notes}</div>` : ''}
+      <div class="trade-confirm-actions">
+        <button class="trade-confirm-btn-ok" onclick="confirmTrade(${JSON.stringify(p).replace(/"/g,'&quot;')}, '${cardId}')">✅ Log Trade</button>
+        <button class="trade-confirm-btn-no" onclick="cancelTrade('${cardId}')">✗ Cancel</button>
+      </div>
+    </div>
+  `;
+  msgs.appendChild(card);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function confirmTrade(parsed, cardId) {
+  const card = document.getElementById(cardId);
+  if (card) {
+    card.innerHTML = '<div style="color:var(--muted);font-size:13px;">Logging trade…</div>';
+  }
+
+  try {
+    const res  = await fetch(API + '/log-trade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(parsed)
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      if (card) card.innerHTML = `<div class="chat-error">⚠️ ${data.error}</div>`;
+      return;
+    }
+
+    if (card) {
+      card.innerHTML = `<div style="color:var(--green);font-size:13px;font-weight:600;">
+        ✅ ${parsed.trade_type} trade for ${parsed.ticker} logged to ${data.sheet} (ID #${data.id})
+      </div>`;
+    }
+    toast('✅ Trade logged successfully', 'success');
+    // Refresh tables in background
+    if (data.sheet === 'Options') loadOptions();
+    else if (data.sheet === 'ETFs') loadETFs();
+  } catch(e) {
+    if (card) card.innerHTML = `<div class="chat-error">⚠️ Could not reach server.</div>`;
+  }
+}
+
+function cancelTrade(cardId) {
+  const card = document.getElementById(cardId);
+  if (card) card.innerHTML = '<div style="color:var(--muted);font-size:12px;font-style:italic;">Trade entry cancelled.</div>';
+}
+
+function appendChatMsg(role, text) {
+  const msgs = document.getElementById('chatMessages');
+  const label = role === 'user' ? 'You' : 'AI';
+  const div = document.createElement('div');
+  div.className = `chat-msg ${role}`;
+  div.innerHTML = `<div class="chat-label">${label}</div><div class="chat-bubble">${escapeHtml(text)}</div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function appendThinking(id) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg assistant';
+  div.id = id;
+  div.innerHTML = `<div class="chat-label">AI</div>
+    <div class="chat-bubble" style="padding:8px 14px;">
+      <div class="chat-thinking"><span></span><span></span><span></span></div>
+    </div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function appendChatError(msg) {
+  const msgs = document.getElementById('chatMessages');
+  const div = document.createElement('div');
+  div.className = 'chat-error';
+  div.textContent = '⚠️ ' + msg;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeEl(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+
+<!-- TradingView Chart Modal -->
+<div class="tv-modal-overlay" id="tvModal" onclick="if(event.target===this)closeChart()">
+  <div class="tv-modal">
+    <div class="tv-modal-header">
+      <div>
+        <h3 id="tvModalTitle">📈 Chart</h3>
+        <span>200 MA · Bollinger Bands · RSI · MACD · Volume — powered by TradingView</span>
+      </div>
+      <button class="tv-modal-close" onclick="closeChart()">✕ Close</button>
+    </div>
+    <div class="tv-modal-body" id="tvModalBody"></div>
+  </div>
+</div>
+
+</body>
+</html>

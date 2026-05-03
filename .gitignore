@@ -1,0 +1,30 @@
+# Personal data - never commit your real trades
+investment_data.xlsx
+
+# Backup files
+*.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# LibreOffice lock files
+.~lock.*
+
+# Logs
+*.log
